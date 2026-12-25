@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Запопинск — текстовая игра с картой</title>
+<style>
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #1a1a2e;
+    color: #eee;
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    gap: 20px;
+    min-height: 100vh;
+  }
+  #map-container {
+    flex: 1;
+    background: #16213e;
+    border-radius: 12px;
+    padding: 15px;
+    position: relative;
+    min-height: 560px;
+  }
+  #game-container {
+    flex: 1.2;
+    display: flex;
+    flex-direction: column;
+    background: #0f3460;
+    border-radius: 12px;
+    padding: 15px;
+  }
+  #output {
+    flex: 1;
+    background: #1a1a2e;
+    border-radius: 8px;
+    padding: 15px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    line-height: 1.5;
+    margin-bottom: 10px;
+    min-height: 320px;
+  }
+  #input-area {
+    display: flex;
+    gap: 10px;
+  }
+  #command {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: #16213e;
+    color: white;
+    font-size: 16px;
+  }
+  button {
+    padding: 12px 20px;
+    background: #e94560;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  button:hover { background: #ff6b81; }
+
+  .district {
+    position: absolute;
+    border: 3px solid #e94560;
+    border-radius: 10px;
+    padding: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: rgba(233, 69, 96, 0.15);
+    text-align: center;
+    font-size: 14px;
+  }
+  .district:hover { background: rgba(233, 69, 96, 0.35); }
+  .district.current { 
+    border-color: #00ff88; 
+    background: rgba(0, 255, 136, 0.25);
+    box-shadow: 0 0 15px #00ff88;
+  }
+  .district h3 { margin: 0 0 5px 0; font-size: 15px; }
+  .district small { display: block; opacity: 0.8; margin-bottom: 6px; }
+
+  #center {
+    top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 150px; height: 90px;
+  }
+  #burmaldayskiy { top: 20px; left: 20px; width: 200px; height: 150px; }
+  #novostroyki { top: 20px; right: 20px; width: 200px; height: 150px; }
+  #angiyovich { bottom: 20px; left: 20px; width: 200px; height: 170px; }
+  #butafor { bottom: 20px; right: 20px; width: 200px; height: 170px; }
+
+  .sub-locations {
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .sub-locations span {
+    display: inline-block;
+    background: #0f3460;
+    margin: 2px;
+    padding: 3px 7px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .sub-locations span:hover { background: #e94560; }
+</style>
+</head>
+<body>
+
+<div id="map-container">
+  <h2 style="text-align:center; margin-top:0;">Карта Запопинска</h2>
+  
+  <div id="burmaldayskiy" class="district" onclick="goTo('бурмалдайский')">
+    <h3>Бурмалдайский</h3>
+    <small>Дома «Новые»</small>
+    <div class="sub-locations">
+      <span onclick="event.stopPropagation(); goTo('дома новые')">Дома «Новые»</span>
+    </div>
+  </div>
+  
+  <div id="novostroyki" class="district" onclick="goTo('новостройки')">
+    <h3>Новостройки</h3>
+    <small>Стройка</small>
+    <div class="sub-locations">
+      <span onclick="event.stopPropagation(); goTo('стройка')">Строительная площадка</span>
+    </div>
+  </div>
+  
+  <div id="angiyovich" class="district" onclick="goTo('ангиёвич')">
+    <h3>Ангиёвич</h3>
+    <small>Школа, Флорида, Больница</small>
+    <div class="sub-locations">
+      <span onclick="event.stopPropagation(); goTo('школа')">Школа №60</span>
+      <span onclick="event.stopPropagation(); goTo('флорида')">Небоскрёб Флорида</span>
+      <span onclick="event.stopPropagation(); goTo('больница')">Больница св. Луки</span>
+    </div>
+  </div>
+  
+  <div id="butafor" class="district" onclick="goTo('бутафор')">
+    <h3>Бутафор</h3>
+    <small>ЗГУ + забегаловки</small>
+    <div class="sub-locations">
+      <span onclick="event.stopPropagation(); goTo('университет')">Университет (ЗГУ)</span>
+      <span onclick="event.stopPropagation(); goTo('забегаловки')">Забегаловки</span>
+    </div>
+  </div>
+  
+  <div id="center" class="district current" onclick="goTo('перекрёсток')">
+    <h3>Перекрёсток</h3>
+    <small>Центр города</small>
+  </div>
+</div>
+
+<div id="game-container">
+  <h2 style="margin-top:0;">Запопинск</h2>
+  <div id="output">Загрузка...</div>
+  <div id="input-area">
+    <input type="text" id="command" placeholder="Команда: осмотреть, идти дома новые, поговорить..." autofocus>
+    <button onclick="processCommand()">Отправить</button>
+  </div>
+  <div style="margin-top:10px; font-size:13px; opacity:0.7;">
+    Можно кликать по районам и зданиям на карте или писать команды.
+  </div>
+</div>
+
+<script>
+const locations = {
+  "перекрёсток": {
+    desc: "Ты стоишь на центральном перекрёстке Запопинска. Вокруг светофоры и дороги. Отсюда видны все микрорайоны.",
+    exits: ["бурмалдайский", "новостройки", "ангиёвич", "бутафор", "дорога"]
+  },
+  "дорога": {
+    desc: "Ты вышел на дорогу. Машины проезжают мимо, светофоры мигают. Отсюда можно вернуться в любой район или на перекрёсток.",
+    exits: ["перекрёсток", "бурмалдайский", "новостройки", "ангиёвич", "бутафор"]
+  },
+  "бурмалдайский": {
+    desc: "Микрорайон Бурмалдайский. Здесь стоят дома «Новые» — розовые многоэтажки. Тихо и уютно.",
+    exits: ["перекрёсток", "дома новые", "дорога"],
+    items: ["ключ от подъезда"]
+  },
+  "дома новые": {
+    desc: "Ты зашёл в один из домов «Новые». Подъезд пахнет свежей краской. На площадке стоит детская коляска.",
+    exits: ["бурмалдайский"]
+  },
+  "новостройки": {
+    desc: "Микрорайон Новостройки. Везде строительные работы: краны, котлованы, шум техники.",
+    exits: ["перекрёсток", "стройка", "дорога"]
+  },
+  "стройка": {
+    desc: "Строительная площадка. Рабочие в касках что-то обсуждают. Рядом стоит бетономешалка.",
+    exits: ["новостройки"]
+  },
+  "ангиёвич": {
+    desc: "Микрорайон Ангиёвич. Здесь школа №60, небоскрёб «Флорида» и больница имени святого Луки.",
+    exits: ["перекрёсток", "школа", "флорида", "больница", "дорога"]
+  },
+  "школа": {
+    desc: "Школа №60. Маленькое здание. В коридоре висят стенгазеты, слышны голоса учеников.",
+    exits: ["ангиёвич"]
+  },
+  "флорида": {
+    desc: "Небоскрёб «Флорида». Высокое стеклянное здание. На первом этаже небольшое кафе с панорамными окнами.",
+    exits: ["ангиёвич"]
+  },
+  "больница": {
+    desc: "Больница имени святого Луки. Белое здание с крестом. В холле тихо, пахнет лекарствами.",
+    exits: ["ангиёвич"]
+  },
+  "бутафор": {
+    desc: "Микрорайон Бутафор. Здесь Запопинский государственный университет и студенческие забегаловки.",
+    exits: ["перекрёсток", "университет", "забегаловки", "дорога"]
+  },
+  "университет": {
+    desc: "Запопинский государственный университет (ЗГУ). Большое здание с колоннами. Студенты спешат на пары.",
+    exits: ["бутафор"]
+  },
+  "забегаловки": {
+    desc: "Студенческие забегаловки. Несколько кафе и шаверм. Пахнет едой, слышен смех и музыка.",
+    exits: ["бутафор"]
+  }
+};
+
+let currentLocation = "перекрёсток";
+let inventory = [];
+let quests = {
+  stories: { done: false, progress: 0, needed: 4, name: "Собрать истории районов" },
+  pass: { done: false, name: "Получить пропуск в университет" },
+  map: { done: false, name: "Найти старую карту города" }
+};
+let heardStories = new Set();
+let outputEl = document.getElementById("output");
+let commandEl = document.getElementById("command");
+
+function print(text) {
+  outputEl.textContent += text + "\n";
+  outputEl.scrollTop = outputEl.scrollHeight;
+}
+
+function clearOutput() {
+  outputEl.textContent = "";
+}
+
+function updateMap() {
+  document.querySelectorAll(".district").forEach(el => el.classList.remove("current"));
+  const mapId = {
+    "перекрёсток": "center",
+    "дорога": "center",
+    "бурмалдайский": "burmaldayskiy",
+    "дома новые": "burmaldayskiy",
+    "новостройки": "novostroyki",
+    "стройка": "novostroyki",
+    "ангиёвич": "angiyovich",
+    "школа": "angiyovich",
+    "флорида": "angiyovich",
+    "больница": "angiyovich",
+    "бутафор": "butafor",
+    "университет": "butafor",
+    "забегаловки": "butafor"
+  }[currentLocation];
+  if (mapId) document.getElementById(mapId).classList.add("current");
+}
+
+function look() {
+  const loc = locations[currentLocation];
+  print("\n" + loc.desc);
+  if (loc.items && loc.items.length) {
+    print("Здесь лежит: " + loc.items.join(", "));
+  }
+  print("Можно пойти: " + loc.exits.join(", "));
+}
+
+function goTo(place) {
+  place = place.toLowerCase().trim();
+  const loc = locations[currentLocation];
+  if (!locations[place]) {
+    print("Такого места нет.");
+    return;
+  }
+  if (loc.exits.includes(place) || place === currentLocation) {
+    currentLocation = place;
+    print(`\nТы перешёл в: ${place}`);
+    look();
+    updateMap();
+  } else {
+    print("Туда нельзя попасть отсюда. Сначала выйди в район или на перекрёсток.");
+  }
+}
+
+function processCommand() {
+  const raw = commandEl.value.trim().toLowerCase();
+  commandEl.value = "";
+  if (!raw) return;
+
+  print("> " + raw);
+
+  const parts = raw.split(/\s+/);
+  const verb = parts[0];
+  const arg = parts.slice(1).join(" ");
+
+  if (["помощь", "help", "?"].includes(verb)) {
+    print("Команды:\n  осмотреть — посмотреть вокруг\n  идти <место> — перейти (можно на дорогу)\n  взять <предмет>\n  поговорить\n  инвентарь\n  квесты — посмотреть задания\n  Можно кликать по карте и зданиям!");
+  }
+  else if (["осмотреть", "смотреть", "look"].includes(verb)) {
+    look();
+  }
+  else if (["идти", "пойти", "go", "зайти", "войти"].includes(verb)) {
+    goTo(arg);
+  }
+  else if (["взять", "take"].includes(verb)) {
+    const loc = locations[currentLocation];
+    if (loc.items && loc.items.includes(arg)) {
+      loc.items = loc.items.filter(i => i !== arg);
+      inventory.push(arg);
+      print("Ты взял: " + arg);
+    } else {
+      print("Здесь такого нет.");
+    }
+  }
+  else if (["инвентарь", "инв", "i"].includes(verb)) {
+    print(inventory.length ? "У тебя: " + inventory.join(", ") : "Инвентарь пуст.");
+  }
+  else if (["поговорить", "говорить", "talk"].includes(verb)) {
+    talk();
+  }
+  else if (["квесты", "квест", "quests"].includes(verb)) {
+    showQuests();
+  }
+  else if (locations[raw]) {
+    goTo(raw);
+  }
+  else {
+    print("Не понял. Напиши «помощь».");
+  }
+}
+
+function talk() {
+  const districtStories = {
+    "бурмалдайский": "Местный житель рассказывает:\n«Сейчас Бурмалдайский выглядит красиво — новые розовые дома, чисто, спокойно. Но раньше это был криминальный район. Здесь стояли старые панельки, и вечерами лучше было не выходить на улицу. Криминал, разборки… Слава богу, всё это в прошлом».",
+    "ангиёвич": "Жительница района говорит:\n«Ангиёвич всегда был спокойным районом. Ничего особенного здесь никогда не происходило. Тихие дворы, обычные люди, никаких громких историй. Просто хороший, мирный микрорайон».",
+    "бутафор": "Пожилой профессор улыбается:\n«Бутафор — особый район. Здесь всегда жили выдающиеся люди: учёные, писатели, инженеры. Многие известные запопинцы вышли именно отсюда. Даже университет построили не случайно».",
+    "новостройки": "Строитель в каске пожимает плечами:\n«Новостройки… Ну, тут всегда жили строители. Район ничем особо не примечателен. Строим, живём, снова строим. Обычная рабочая история»."
+  };
+
+  if (districtStories[currentLocation]) {
+    print(districtStories[currentLocation]);
+    if (!heardStories.has(currentLocation)) {
+      heardStories.add(currentLocation);
+      quests.stories.progress = heardStories.size;
+      print(`\n[Квест] Историй собрано: ${quests.stories.progress}/4`);
+      if (quests.stories.progress >= 4 && !quests.stories.done) {
+        quests.stories.done = true;
+        print("🎉 Квест выполнен: ты узнал истории всех районов!");
+      }
+    }
+    return;
+  }
+
+  if (currentLocation === "школа") {
+    print("Ученики говорят про контрольную. Один шепчет, что в больнице есть важный документ.");
+  }
+  else if (currentLocation === "забегаловки") {
+    print("Студенты предлагают шаверму и рассказывают, что в университет ночью нужен пропуск.");
+  }
+  else if (currentLocation === "университет") {
+    if (inventory.includes("пропуск")) {
+      print("Охрана пропускает тебя внутрь. В одном из кабинетов ты находишь старую карту города!");
+      if (!inventory.includes("карта")) {
+        inventory.push("карта");
+        if (!quests.map.done) {
+          quests.map.done = true;
+          print("🎉 Квест выполнен: ты нашёл старую карту города!");
+        }
+      }
+    } else {
+      print("Охрана не пускает без пропуска.");
+    }
+  }
+  else if (currentLocation === "больница") {
+    print("Медсестра говорит: «Если у тебя есть ключ — можешь зайти в архив».");
+    if (inventory.includes("ключ от подъезда") && !inventory.includes("пропуск")) {
+      inventory.push("пропуск");
+      print("В архиве ты нашёл пропуск в университет!");
+      if (!quests.pass.done) {
+        quests.pass.done = true;
+        print("🎉 Квест выполнен: получен пропуск!");
+      }
+    }
+  }
+  else if (currentLocation === "стройка") {
+    print("Прораб говорит, что скоро закончат новый корпус для университета.");
+  }
+  else if (currentLocation === "дома новые") {
+    print("Соседка выглядывает из двери и спрашивает, не потерял ли кто ключ от подъезда.");
+  }
+  else if (currentLocation === "флорида") {
+    print("Бариста в кафе предлагает кофе с видом на город.");
+  }
+  else if (currentLocation === "дорога") {
+    print("Водитель такси кричит из окна: «Куда едем, шеф?» Но ты решаешь идти пешком.");
+  }
+  else {
+    print("Здесь не с кем поговорить.");
+  }
+}
+
+function showQuests() {
+  print("\n=== КВЕСТЫ ===");
+  for (const q of Object.values(quests)) {
+    const status = q.done ? "✅ Выполнен" : (q.progress !== undefined ? `В процессе (${q.progress}/${q.needed})` : "Не выполнен");
+    print(`• ${q.name} — ${status}`);
+  }
+  print("");
+}
+
+// Запуск
+clearOutput();
+print("=== ЗАПОПИНСК ===");
+print("Текстовая игра с картой и квестами.\nПиши команды или кликай по районам и зданиям.\nНапиши «квесты», чтобы увидеть задания. Можно выходить на дорогу.\n");
+look();
+updateMap();
+
+commandEl.addEventListener("keypress", e => {
+  if (e.key === "Enter") processCommand();
+});
+</script>
+</body>
+</html>
